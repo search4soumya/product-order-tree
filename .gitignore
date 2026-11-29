@@ -1,0 +1,6 @@
+Thumbs.db
+.DS_Store
+*.png
+_shot.mjs
+chrome-err.txt
+dom.html

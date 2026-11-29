@@ -1,0 +1,440 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Product Order Tree</title>
+  <link rel="icon" href="data:," />
+  <style>
+    :root {
+      --bg: #e8eef4;
+      --panel: #ffffff;
+      --ink: #1a2332;
+      --muted: #5b6b7c;
+      --line: #d5dee8;
+      --accent: #1d4e89;
+      --node-stroke: #5b8eb8;
+      --rel: #c62828;
+      --prod-rel: #1565c0;
+      --warn: #d97706;
+    }
+
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      height: 100%;
+      font-family: "Segoe UI", Calibri, Arial, sans-serif;
+      color: var(--ink);
+      background: var(--bg);
+    }
+
+    body {
+      display: grid;
+      grid-template-rows: auto 1fr;
+      grid-template-columns: 360px 1fr 300px;
+      grid-template-areas:
+        "toolbar toolbar toolbar"
+        "json canvas details";
+    }
+
+    .toolbar {
+      grid-area: toolbar;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px 14px;
+      align-items: center;
+      padding: 10px 14px;
+      background: var(--panel);
+      border-bottom: 1px solid var(--line);
+    }
+
+    .brand {
+      font-weight: 700;
+      font-size: 15px;
+      color: var(--accent);
+      margin-right: 8px;
+      white-space: nowrap;
+    }
+
+    .toolbar button {
+      appearance: none;
+      border: 1px solid #b7c4d3;
+      background: #f7fafc;
+      color: var(--ink);
+      border-radius: 6px;
+      padding: 6px 10px;
+      font-size: 12px;
+      cursor: pointer;
+    }
+
+    .toolbar button:hover { filter: brightness(0.97); }
+
+    .checks {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px 12px;
+      font-size: 12px;
+      color: var(--muted);
+      align-items: center;
+    }
+
+    .checks label { display: flex; gap: 5px; align-items: center; cursor: pointer; }
+
+    .meta {
+      margin-left: auto;
+      font-size: 12px;
+      color: var(--muted);
+      min-width: 180px;
+      text-align: right;
+    }
+
+    .json-panel, .details {
+      background: var(--panel);
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      min-height: 0;
+    }
+
+    .json-panel {
+      grid-area: json;
+      border-right: 1px solid var(--line);
+    }
+
+    .details {
+      grid-area: details;
+      border-left: 1px solid var(--line);
+      padding: 14px;
+      overflow: auto;
+    }
+
+    .panel-head {
+      padding: 10px 12px 8px;
+      border-bottom: 1px solid var(--line);
+      flex: 0 0 auto;
+    }
+
+    .panel-head h2 {
+      margin: 0 0 8px;
+      font-size: 13px;
+    }
+
+    .panel-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+
+    .panel-actions button, .panel-actions label.file-btn {
+      appearance: none;
+      border: 1px solid #b7c4d3;
+      background: #f7fafc;
+      color: var(--ink);
+      border-radius: 6px;
+      padding: 5px 8px;
+      font-size: 11px;
+      cursor: pointer;
+    }
+
+    .panel-actions button.primary {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #fff;
+    }
+
+    .panel-actions input[type="file"] { display: none; }
+
+    .json-paste {
+      width: 100%;
+      height: 88px;
+      margin-top: 8px;
+      resize: vertical;
+      font: 11px/1.35 Consolas, "Segoe UI Mono", monospace;
+      border: 1px solid var(--line);
+      border-radius: 6px;
+      padding: 8px;
+    }
+
+    .error { color: #9b1c1c; font-size: 11px; margin-top: 6px; min-height: 14px; }
+
+    .json-tree {
+      flex: 1;
+      overflow: auto;
+      padding: 8px 10px 16px;
+      font: 11.5px/1.45 Consolas, "Segoe UI Mono", monospace;
+      background: #fbfcfe;
+    }
+
+    .json-tree details { margin-left: 12px; }
+    .json-tree details > summary {
+      cursor: pointer;
+      list-style: none;
+      margin-left: -12px;
+    }
+    .json-tree details > summary::-webkit-details-marker { display: none; }
+    .json-tree details > summary::before {
+      content: "▸";
+      display: inline-block;
+      width: 12px;
+      color: var(--muted);
+    }
+    .json-tree details[open] > summary::before { content: "▾"; }
+    .j-key { color: #1d4e89; }
+    .j-str { color: #0f7a43; }
+    .j-num { color: #b45309; }
+    .j-bool { color: #6d28d9; }
+    .j-null { color: #9b1c1c; }
+    .j-preview { color: var(--muted); }
+    .j-leaf { margin-left: 12px; word-break: break-word; }
+    .j-val {
+      cursor: text;
+      border-radius: 3px;
+      padding: 0 3px;
+      outline: none;
+    }
+    .j-val:hover { background: #e8f1fa; }
+    .j-val:focus {
+      background: #fff;
+      box-shadow: 0 0 0 1px var(--accent);
+    }
+
+    .canvas-wrap {
+      grid-area: canvas;
+      position: relative;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      min-height: 0;
+      background: linear-gradient(180deg, #f4f7fb 0%, #edf2f7 100%);
+    }
+
+    #stage {
+      flex: 1;
+      width: 100%;
+      min-height: 0;
+      display: block;
+      cursor: grab;
+      touch-action: none;
+    }
+
+    #stage.dragging { cursor: grabbing; }
+
+    .canvas-legend {
+      flex: 0 0 auto;
+      display: grid;
+      grid-template-columns: auto repeat(5, minmax(0, 1fr));
+      gap: 4px 14px;
+      align-items: center;
+      background: rgba(255,255,255,0.96);
+      border-bottom: 1px solid var(--line);
+      padding: 4px 10px 5px;
+      font-size: 11px;
+      color: var(--muted);
+    }
+
+    .canvas-legend .title {
+      grid-row: 1 / span 2;
+      font-weight: 700;
+      color: var(--ink);
+      font-size: 11px;
+      padding-right: 8px;
+      border-right: 1px solid var(--line);
+      margin-right: 2px;
+      align-self: stretch;
+      display: flex;
+      align-items: center;
+    }
+
+    .canvas-legend .row {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      min-width: 0;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .lg-box {
+      width: 22px;
+      height: 14px;
+      background: linear-gradient(#c5def3, #9ec4e4);
+      border: 1px solid var(--node-stroke);
+      border-radius: 3px;
+      box-shadow: 1px 1px 2px rgba(0,0,0,0.2);
+      flex: 0 0 auto;
+    }
+
+    .lg-line { width: 22px; border-top: 2px solid #2b2b2b; flex: 0 0 auto; }
+    .lg-dots { width: 22px; border-top: 2px dotted var(--rel); flex: 0 0 auto; }
+    .lg-prod { width: 22px; border-top: 2px dotted var(--prod-rel); flex: 0 0 auto; }
+    .lg-bang {
+      width: 16px;
+      height: 16px;
+      border-radius: 50%;
+      background: #dc2626;
+      color: #fff;
+      font-weight: 800;
+      font-size: 11px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex: 0 0 auto;
+    }
+    .lg-tag {
+      width: 22px;
+      height: 14px;
+      padding: 0;
+      border-radius: 2px;
+      flex: 0 0 auto;
+      border: 1px solid transparent;
+      display: inline-block;
+      font-size: 0;
+    }
+    .lg-tag.action {
+      background: #fff;
+      border-color: #94a3b8;
+    }
+    .lg-tag.classification {
+      background: #ffe9a3;
+      border-color: #e0c36a;
+    }
+    .lg-tag.type-group {
+      background: #3f6f8f;
+    }
+    .lg-tag.product-id {
+      background: #0f5f5b;
+    }
+
+    .details h2 { margin: 0 0 8px; font-size: 14px; }
+    .details .empty { color: var(--muted); font-size: 13px; line-height: 1.45; }
+
+    .kv {
+      display: grid;
+      grid-template-columns: 88px 1fr;
+      gap: 6px 8px;
+      font-size: 12px;
+      margin-top: 10px;
+    }
+    .kv dt { color: var(--muted); }
+    .kv dd { margin: 0; word-break: break-word; }
+
+    .pill {
+      display: inline-block;
+      padding: 1px 7px;
+      border-radius: 999px;
+      background: #e8f1fa;
+      color: var(--accent);
+      font-size: 11px;
+    }
+
+    .rel-list {
+      margin: 12px 0 0;
+      padding: 0;
+      list-style: none;
+      font-size: 12px;
+    }
+    .rel-list li { padding: 6px 0; border-top: 1px solid var(--line); }
+
+    .rel-tooltip {
+      position: fixed;
+      z-index: 20;
+      max-width: 420px;
+      max-height: 320px;
+      overflow: auto;
+      background: #111827;
+      color: #e5e7eb;
+      border-radius: 8px;
+      padding: 8px 10px;
+      font: 11px/1.4 Consolas, monospace;
+      box-shadow: 0 8px 24px rgba(0,0,0,0.28);
+      white-space: pre;
+      pointer-events: none;
+      display: none;
+    }
+
+    @media (max-width: 1100px) {
+      body {
+        grid-template-columns: 1fr;
+        grid-template-rows: auto 280px 1fr 240px;
+        grid-template-areas:
+          "toolbar"
+          "json"
+          "canvas"
+          "details";
+      }
+      .json-panel { border-right: 0; border-bottom: 1px solid var(--line); }
+      .details { border-left: 0; border-top: 1px solid var(--line); }
+      .meta { margin-left: 0; text-align: left; width: 100%; }
+    }
+  </style>
+</head>
+<body>
+  <header class="toolbar">
+    <div class="brand">Product Order Tree</div>
+    <button id="btnFit" type="button">Fit view</button>
+    <button id="btnZoomIn" type="button">+</button>
+    <button id="btnZoomOut" type="button">−</button>
+    <div class="checks">
+      <label><input type="checkbox" id="chkItemRel" checked /> ProductOrderItem Relationship</label>
+      <label><input type="checkbox" id="chkProdRel" /> Product Relationship</label>
+      <label><input type="checkbox" id="chkActions" checked /> Action</label>
+      <label><input type="checkbox" id="chkRealItemId" /> Show POI Id</label>
+      <label><input type="checkbox" id="chkProductId" /> Show Product Id</label>
+    </div>
+    <div class="meta" id="meta">No order loaded</div>
+  </header>
+
+  <aside class="json-panel">
+    <div class="panel-head">
+      <h2>Product order JSON</h2>
+      <div class="panel-actions">
+        <button class="primary" id="btnSample" type="button">Load sample</button>
+        <label class="file-btn">Import file<input id="fileInput" type="file" accept=".json,application/json" /></label>
+        <button id="btnPaste" type="button">Apply pasted JSON</button>
+        <button id="btnPretty" type="button">Expand all</button>
+        <button id="btnCollapse" type="button">Collapse all</button>
+        <button id="btnCopy" type="button">Copy JSON</button>
+      </div>
+      <div style="display:flex; align-items:center; gap:14px; margin-top:8px; font-size:12px; color:var(--muted);">
+        <label style="display:flex; align-items:center; gap:6px; cursor:pointer;">
+          <input type="radio" name="jsonViewMode" id="jsonViewFull" value="full" checked /> Full view
+        </label>
+        <label style="display:flex; align-items:center; gap:6px; cursor:pointer;">
+          <input type="radio" name="jsonViewMode" id="jsonViewMinimal" value="minimal" /> Minimal view
+        </label>
+      </div>
+      <textarea class="json-paste" id="jsonPaste" placeholder="Paste product order JSON here, then click Apply pasted JSON"></textarea>
+      <div style="font-size:11px; color:var(--muted); margin-top:6px;">Click any value in the tree to edit it. Changes update the diagram when you leave the field.</div>
+      <div class="error" id="parseError"></div>
+    </div>
+    <div class="json-tree" id="jsonTree">No JSON loaded.</div>
+  </aside>
+
+  <div class="canvas-wrap">
+    <div class="canvas-legend">
+      <div class="title">Legend</div>
+      <div class="row"><span class="lg-box"></span> Product order item</div>
+      <div class="row"><span class="lg-line"></span> Parent / child hierarchy</div>
+      <div class="row"><span class="lg-dots"></span> Order item relationship</div>
+      <div class="row"><span class="lg-prod"></span> Product relationship</div>
+      <div class="row"><span class="lg-tag action"></span> Item action</div>
+      <div class="row"><span class="lg-tag classification"></span> Classification</div>
+      <div class="row"><span class="lg-tag type-group"></span> Type group</div>
+      <div class="row"><span class="lg-tag product-id"></span> Product id</div>
+      <div class="row"><span class="lg-bang">!</span> Related item missing</div>
+    </div>
+    <svg id="stage" xmlns="http://www.w3.org/2000/svg"></svg>
+  </div>
+
+  <aside class="details">
+    <h2>Selected item</h2>
+    <div id="detailsBody" class="empty">Click a node to inspect the product order item, its action, and relationships.</div>
+  </aside>
+
+  <div id="relTooltip" class="rel-tooltip"></div>
+
+  <script src="sample-data.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
