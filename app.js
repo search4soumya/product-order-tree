@@ -11,7 +11,12 @@
   const FOREST_GAP = 180;
   const TAG_FONT = "700 13px Segoe UI, Arial";
   const TAG_H = 20;
+  const TAG_MIN_W = 86;
+  const TAG_START_INSET = 10;
+  const TAG_TEXT_PAD = 18;
   const PAD = 90;
+  const TAG_EDGE_PAD = 40;
+  const EXPORT_PAD = 28;
   const REL_COLOR = "#c62828";
   const PROD_REL_COLOR = "#1565c0";
   const HIER_COLOR = "#2b2b2b";
@@ -194,6 +199,27 @@
     return tags;
   }
 
+  function tagWidthFor(text) {
+    return Math.max(TAG_MIN_W, measure(text, TAG_FONT) + TAG_TEXT_PAD);
+  }
+
+  function widestTagWidth(node) {
+    const tags = tagSpecs(node);
+    if (!tags.length) return 0;
+    return tags.reduce((max, tag) => Math.max(max, tagWidthFor(tag.text)), 0);
+  }
+
+  function tagOverflow(node) {
+    const width = widestTagWidth(node);
+    return width ? width - TAG_START_INSET : 10;
+  }
+
+  function tagRightEdge(node) {
+    const tagW = widestTagWidth(node);
+    const nodeRight = node.x + node.w / 2;
+    return tagW ? nodeRight - TAG_START_INSET + tagW : nodeRight;
+  }
+
   function assignOiIndexes(nodes, prefix) {
     nodes.forEach((node, index) => {
       node.oiIndex = prefix ? prefix + "." + (index + 1) : String(index + 1);
@@ -268,15 +294,6 @@
   }
 
   function layout(model) {
-    function tagOverflow(node) {
-      const tags = tagSpecs(node);
-      if (!tags.length) return 10;
-      const widest = tags.reduce((max, tag) => {
-        return Math.max(max, measure(tag.text, TAG_FONT) + 18);
-      }, 86);
-      return Math.max(24, widest - 28);
-    }
-
     function measureSubtree(node) {
       if (!node.children.length) {
         node.subtreeW = node.w + tagOverflow(node);
@@ -314,10 +331,10 @@
       x += root.subtreeW + FOREST_GAP;
     }
     for (const node of model.nodes) {
-      maxRight = Math.max(maxRight, node.x + node.w / 2);
+      maxRight = Math.max(maxRight, tagRightEdge(node));
       maxBottom = Math.max(maxBottom, node.y + node.h);
     }
-    model.width = maxRight + PAD;
+    model.width = maxRight + PAD + TAG_EDGE_PAD;
     model.height = maxBottom + 230;
   }
 
@@ -712,8 +729,8 @@
       const tags = tagSpecs(node);
       let tagY = node.h - TAG_H + 2;
       tags.forEach((tag) => {
-        const tagW = Math.max(86, measure(tag.text, TAG_FONT) + 18);
-        const tx = node.w - 10;
+        const tagW = tagWidthFor(tag.text);
+        const tx = node.w - TAG_START_INSET;
         g.appendChild(
           el("path", {
             d: `M ${tx} ${tagY} L ${tx + tagW - 7} ${tagY} L ${tx + tagW} ${tagY + TAG_H / 2} L ${tx + tagW - 7} ${tagY + TAG_H} L ${tx} ${tagY + TAG_H} Z`,
@@ -836,11 +853,11 @@
     clone.setAttribute("xmlns", "http://www.w3.org/2000/svg");
     clone.setAttribute("xmlns:xlink", "http://www.w3.org/1999/xlink");
     const viewport = clone.querySelector("#viewport");
-    if (viewport) viewport.removeAttribute("transform");
+    if (viewport) viewport.setAttribute("transform", "translate(" + EXPORT_PAD + "," + EXPORT_PAD + ")");
     const frameW = Math.max(640, state.model.width);
     const frameH = Math.max(360, state.model.height);
-    const width = Math.ceil(frameW + 16);
-    const height = Math.ceil(frameH + 16);
+    const width = Math.ceil(frameW + 16 + EXPORT_PAD * 2);
+    const height = Math.ceil(frameH + 16 + EXPORT_PAD * 2);
     clone.setAttribute("width", String(width));
     clone.setAttribute("height", String(height));
     clone.setAttribute("viewBox", "0 0 " + width + " " + height);
