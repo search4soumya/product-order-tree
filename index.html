@@ -37,6 +37,29 @@
         "json canvas details";
     }
 
+    body.json-collapsed {
+      grid-template-columns: 1fr 300px;
+      grid-template-areas:
+        "toolbar toolbar"
+        "canvas details";
+    }
+    body.json-collapsed .json-panel { display: none; }
+
+    body.details-collapsed {
+      grid-template-columns: 360px 1fr;
+      grid-template-areas:
+        "toolbar toolbar"
+        "json canvas";
+    }
+    body.details-collapsed .details { display: none; }
+
+    body.json-collapsed.details-collapsed {
+      grid-template-columns: 1fr;
+      grid-template-areas:
+        "toolbar"
+        "canvas";
+    }
+
     .toolbar {
       grid-area: toolbar;
       display: flex;
@@ -142,10 +165,68 @@
       flex: 0 0 auto;
     }
 
-    .panel-head h2 {
-      margin: 0 0 8px;
+    .panel-head-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 8px;
+    }
+
+    .panel-head h2, .details > .panel-head-row h2 {
+      margin: 0;
       font-size: 13px;
     }
+
+    .details > .panel-head-row h2 { font-size: 14px; }
+
+    .panel-toggle {
+      appearance: none;
+      flex: 0 0 auto;
+      width: 26px;
+      height: 24px;
+      border: 1px solid #b7c4d3;
+      background: #f7fafc;
+      color: var(--muted);
+      border-radius: 6px;
+      padding: 0;
+      font-size: 14px;
+      line-height: 1;
+      cursor: pointer;
+    }
+    .panel-toggle:hover { color: var(--ink); filter: brightness(0.97); }
+
+    .panel-rail {
+      position: absolute;
+      top: 50%;
+      z-index: 12;
+      transform: translateY(-50%);
+      appearance: none;
+      border: 1px solid #b7c4d3;
+      background: #fff;
+      color: var(--accent);
+      font-size: 11px;
+      font-weight: 600;
+      cursor: pointer;
+      padding: 10px 6px;
+      writing-mode: vertical-rl;
+      letter-spacing: 0.04em;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.12);
+    }
+    .panel-rail.left {
+      left: 0;
+      border-left: 0;
+      border-radius: 0 8px 8px 0;
+    }
+    .panel-rail.right {
+      right: 0;
+      border-right: 0;
+      border-radius: 8px 0 0 8px;
+      writing-mode: vertical-rl;
+      transform: translateY(-50%) rotate(180deg);
+    }
+    .panel-rail[hidden] { display: none; }
+    .panel-rail:hover { background: #e8f1fa; }
 
     .panel-actions {
       display: flex;
@@ -334,8 +415,8 @@
       background: #0f5f5b;
     }
 
-    .details h2 { margin: 0 0 8px; font-size: 14px; }
-    .details .empty { color: var(--muted); font-size: 13px; line-height: 1.45; }
+    .details h2 { margin: 0; font-size: 14px; }
+    .details .empty { color: var(--muted); font-size: 13px; line-height: 1.45; margin-top: 8px; }
 
     .kv {
       display: grid;
@@ -391,9 +472,42 @@
           "canvas"
           "details";
       }
+      body.json-collapsed {
+        grid-template-columns: 1fr;
+        grid-template-rows: auto 1fr 240px;
+        grid-template-areas:
+          "toolbar"
+          "canvas"
+          "details";
+      }
+      body.details-collapsed {
+        grid-template-columns: 1fr;
+        grid-template-rows: auto 280px 1fr;
+        grid-template-areas:
+          "toolbar"
+          "json"
+          "canvas";
+      }
+      body.json-collapsed.details-collapsed {
+        grid-template-columns: 1fr;
+        grid-template-rows: auto 1fr;
+        grid-template-areas:
+          "toolbar"
+          "canvas";
+      }
       .json-panel { border-right: 0; border-bottom: 1px solid var(--line); }
       .details { border-left: 0; border-top: 1px solid var(--line); }
       .meta { margin-left: 0; text-align: left; width: 100%; }
+      .panel-rail.left, .panel-rail.right {
+        writing-mode: horizontal-tb;
+        transform: none;
+        top: auto;
+        bottom: 10px;
+        padding: 6px 10px;
+        border-radius: 8px;
+      }
+      .panel-rail.left { left: 10px; border: 1px solid #b7c4d3; }
+      .panel-rail.right { right: 10px; border: 1px solid #b7c4d3; transform: none; }
     }
   </style>
 </head>
@@ -410,6 +524,7 @@
         <button type="button" data-format="jpeg">JPEG</button>
       </div>
     </div>
+    <button id="btnMaxView" type="button">Max view</button>
     <div class="checks">
       <label><input type="checkbox" id="chkItemRel" checked /> ProductOrderItem Relationship</label>
       <label><input type="checkbox" id="chkProdRel" /> Product Relationship</label>
@@ -422,7 +537,10 @@
 
   <aside class="json-panel">
     <div class="panel-head">
-      <h2>Product order JSON</h2>
+      <div class="panel-head-row">
+        <h2>Product order JSON</h2>
+        <button class="panel-toggle" id="btnHideJson" type="button" title="Collapse JSON panel" aria-label="Collapse JSON panel">⟨</button>
+      </div>
       <div class="panel-actions">
         <button class="primary" id="btnSample" type="button">Load sample</button>
         <label class="file-btn">Import file<input id="fileInput" type="file" accept=".json,application/json" /></label>
@@ -460,10 +578,15 @@
       <div class="row"><span class="lg-bang">!</span> Related item missing</div>
     </div>
     <svg id="stage" xmlns="http://www.w3.org/2000/svg"></svg>
+    <button class="panel-rail left" id="btnShowJson" type="button" hidden title="Show JSON panel">JSON</button>
+    <button class="panel-rail right" id="btnShowDetails" type="button" hidden title="Show details">Details</button>
   </div>
 
   <aside class="details">
-    <h2>Selected item</h2>
+    <div class="panel-head-row">
+      <h2>Selected item</h2>
+      <button class="panel-toggle" id="btnHideDetails" type="button" title="Collapse details panel" aria-label="Collapse details panel">⟩</button>
+    </div>
     <div id="detailsBody" class="empty">Click a node to inspect the product order item, its action, and relationships.</div>
   </aside>
 

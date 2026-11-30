@@ -62,6 +62,8 @@
     showRealItemId: false,
     showProductId: false,
     minimalJson: false,
+    jsonCollapsed: false,
+    detailsCollapsed: false,
   };
 
   const MINIMAL_KEYS = {
@@ -951,6 +953,30 @@
     btn.setAttribute("aria-expanded", "false");
   }
 
+  function syncPanelLayout() {
+    document.body.classList.toggle("json-collapsed", state.jsonCollapsed);
+    document.body.classList.toggle("details-collapsed", state.detailsCollapsed);
+    const showJson = document.getElementById("btnShowJson");
+    const showDetails = document.getElementById("btnShowDetails");
+    const maxBtn = document.getElementById("btnMaxView");
+    if (showJson) showJson.hidden = !state.jsonCollapsed;
+    if (showDetails) showDetails.hidden = !state.detailsCollapsed;
+    if (maxBtn) {
+      const bothHidden = state.jsonCollapsed && state.detailsCollapsed;
+      maxBtn.textContent = bothHidden ? "Show panels" : "Max view";
+      maxBtn.title = bothHidden ? "Show JSON and details panels" : "Collapse side panels for a larger tree";
+    }
+    requestAnimationFrame(() => {
+      if (state.model) fitView();
+    });
+  }
+
+  function setPanelCollapsed(side, collapsed) {
+    if (side === "json") state.jsonCollapsed = collapsed;
+    else state.detailsCollapsed = collapsed;
+    syncPanelLayout();
+  }
+
   function selectNode(id) {
     state.selectedId = id;
     render();
@@ -1322,6 +1348,16 @@
   document.addEventListener("keydown", (event) => {
     if (event.key === "Escape") closeExportMenu();
   });
+  document.getElementById("btnMaxView").addEventListener("click", () => {
+    const expand = state.jsonCollapsed && state.detailsCollapsed;
+    state.jsonCollapsed = !expand;
+    state.detailsCollapsed = !expand;
+    syncPanelLayout();
+  });
+  document.getElementById("btnHideJson").addEventListener("click", () => setPanelCollapsed("json", true));
+  document.getElementById("btnHideDetails").addEventListener("click", () => setPanelCollapsed("details", true));
+  document.getElementById("btnShowJson").addEventListener("click", () => setPanelCollapsed("json", false));
+  document.getElementById("btnShowDetails").addEventListener("click", () => setPanelCollapsed("details", false));
   document.getElementById("chkItemRel").addEventListener("change", (event) => {
     state.showItemRel = event.target.checked;
     render();
