@@ -977,6 +977,19 @@
     syncPanelLayout();
   }
 
+  function handlePanelAction(action) {
+    if (action === "hide-json") setPanelCollapsed("json", true);
+    else if (action === "show-json") setPanelCollapsed("json", false);
+    else if (action === "hide-details") setPanelCollapsed("details", true);
+    else if (action === "show-details") setPanelCollapsed("details", false);
+    else if (action === "max-view") {
+      const expand = state.jsonCollapsed && state.detailsCollapsed;
+      state.jsonCollapsed = !expand;
+      state.detailsCollapsed = !expand;
+      syncPanelLayout();
+    }
+  }
+
   function selectNode(id) {
     state.selectedId = id;
     render();
@@ -1344,20 +1357,20 @@
     closeExportMenu();
     exportTreeImage(format);
   });
-  document.addEventListener("click", closeExportMenu);
+  document.addEventListener("click", (event) => {
+    const actionEl = event.target && event.target.closest && event.target.closest("[data-panel-action]");
+    if (actionEl) {
+      event.preventDefault();
+      event.stopPropagation();
+      handlePanelAction(actionEl.getAttribute("data-panel-action"));
+      return;
+    }
+    if (event.target && event.target.closest && event.target.closest(".export-wrap")) return;
+    closeExportMenu();
+  }, true);
   document.addEventListener("keydown", (event) => {
     if (event.key === "Escape") closeExportMenu();
   });
-  document.getElementById("btnMaxView").addEventListener("click", () => {
-    const expand = state.jsonCollapsed && state.detailsCollapsed;
-    state.jsonCollapsed = !expand;
-    state.detailsCollapsed = !expand;
-    syncPanelLayout();
-  });
-  document.getElementById("btnHideJson").addEventListener("click", () => setPanelCollapsed("json", true));
-  document.getElementById("btnHideDetails").addEventListener("click", () => setPanelCollapsed("details", true));
-  document.getElementById("btnShowJson").addEventListener("click", () => setPanelCollapsed("json", false));
-  document.getElementById("btnShowDetails").addEventListener("click", () => setPanelCollapsed("details", false));
   document.getElementById("chkItemRel").addEventListener("change", (event) => {
     state.showItemRel = event.target.checked;
     render();

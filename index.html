@@ -140,6 +140,8 @@
     }
 
     .json-panel, .details {
+      position: relative;
+      z-index: 3;
       background: var(--panel);
       overflow: hidden;
       display: flex;
@@ -182,19 +184,51 @@
 
     .panel-toggle {
       appearance: none;
+      position: relative;
+      z-index: 4;
       flex: 0 0 auto;
-      width: 26px;
-      height: 24px;
+      min-width: 64px;
+      height: 28px;
       border: 1px solid #b7c4d3;
       background: #f7fafc;
-      color: var(--muted);
+      color: var(--ink);
       border-radius: 6px;
-      padding: 0;
-      font-size: 14px;
+      padding: 0 8px;
+      font-size: 12px;
+      font-weight: 600;
       line-height: 1;
       cursor: pointer;
     }
-    .panel-toggle:hover { color: var(--ink); filter: brightness(0.97); }
+    .panel-toggle:hover { filter: brightness(0.97); }
+
+    .panel-edge {
+      position: absolute;
+      top: 50%;
+      z-index: 6;
+      transform: translateY(-50%);
+      appearance: none;
+      width: 28px;
+      height: 96px;
+      border: 1px solid #b7c4d3;
+      background: #fff;
+      color: var(--accent);
+      font-size: 18px;
+      font-weight: 700;
+      line-height: 1;
+      cursor: pointer;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.12);
+    }
+    .json-panel .panel-edge {
+      right: 0;
+      border-right: 0;
+      border-radius: 8px 0 0 8px;
+    }
+    .details .panel-edge {
+      left: 0;
+      border-left: 0;
+      border-radius: 0 8px 8px 0;
+    }
+    .panel-edge:hover { background: #e8f1fa; }
 
     .panel-rail {
       position: absolute;
@@ -322,6 +356,7 @@
       width: 100%;
       min-height: 0;
       display: block;
+      overflow: hidden;
       cursor: grab;
       touch-action: none;
     }
@@ -524,7 +559,7 @@
         <button type="button" data-format="jpeg">JPEG</button>
       </div>
     </div>
-    <button id="btnMaxView" type="button">Max view</button>
+    <button id="btnMaxView" type="button" data-panel-action="max-view">Max view</button>
     <div class="checks">
       <label><input type="checkbox" id="chkItemRel" checked /> ProductOrderItem Relationship</label>
       <label><input type="checkbox" id="chkProdRel" /> Product Relationship</label>
@@ -539,7 +574,7 @@
     <div class="panel-head">
       <div class="panel-head-row">
         <h2>Product order JSON</h2>
-        <button class="panel-toggle" id="btnHideJson" type="button" title="Collapse JSON panel" aria-label="Collapse JSON panel">⟨</button>
+        <button class="panel-toggle" id="btnHideJson" type="button" data-panel-action="hide-json" title="Hide JSON panel">Hide ⟨</button>
       </div>
       <div class="panel-actions">
         <button class="primary" id="btnSample" type="button">Load sample</button>
@@ -562,6 +597,7 @@
       <div class="error" id="parseError"></div>
     </div>
     <div class="json-tree" id="jsonTree">No JSON loaded.</div>
+    <button class="panel-edge" id="btnHideJsonEdge" type="button" data-panel-action="hide-json" title="Hide JSON panel" aria-label="Hide JSON panel">⟨</button>
   </aside>
 
   <div class="canvas-wrap">
@@ -578,21 +614,22 @@
       <div class="row"><span class="lg-bang">!</span> Related item missing</div>
     </div>
     <svg id="stage" xmlns="http://www.w3.org/2000/svg"></svg>
-    <button class="panel-rail left" id="btnShowJson" type="button" hidden title="Show JSON panel">JSON</button>
-    <button class="panel-rail right" id="btnShowDetails" type="button" hidden title="Show details">Details</button>
+    <button class="panel-rail left" id="btnShowJson" type="button" data-panel-action="show-json" hidden title="Show JSON panel">JSON</button>
+    <button class="panel-rail right" id="btnShowDetails" type="button" data-panel-action="show-details" hidden title="Show details">Details</button>
   </div>
 
   <aside class="details">
     <div class="panel-head-row">
       <h2>Selected item</h2>
-      <button class="panel-toggle" id="btnHideDetails" type="button" title="Collapse details panel" aria-label="Collapse details panel">⟩</button>
+      <button class="panel-toggle" id="btnHideDetails" type="button" data-panel-action="hide-details" title="Hide details panel">⟩ Hide</button>
     </div>
+    <button class="panel-edge" id="btnHideDetailsEdge" type="button" data-panel-action="hide-details" title="Hide details panel" aria-label="Hide details panel">⟩</button>
     <div id="detailsBody" class="empty">Click a node to inspect the product order item, its action, and relationships.</div>
   </aside>
 
   <div id="relTooltip" class="rel-tooltip"></div>
 
-  <script src="sample-data.js"></script>
-  <script src="app.js"></script>
+  <script src="sample-data.js?v=5"></script>
+  <script src="app.js?v=5"></script>
 </body>
 </html>
