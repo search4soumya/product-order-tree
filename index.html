@@ -68,6 +68,34 @@
     }
 
     .toolbar button:hover { filter: brightness(0.97); }
+    .toolbar button:disabled { opacity: 0.55; cursor: default; }
+
+    .export-wrap { position: relative; display: inline-flex; }
+    .export-wrap > button[aria-expanded="true"] { filter: brightness(0.97); }
+    .export-menu {
+      position: absolute;
+      top: calc(100% + 4px);
+      left: 0;
+      min-width: 148px;
+      background: #fff;
+      border: 1px solid #b7c4d3;
+      border-radius: 6px;
+      box-shadow: 0 8px 20px rgba(0, 0, 0, 0.12);
+      z-index: 30;
+      overflow: hidden;
+      padding: 4px 0;
+    }
+    .export-menu[hidden] { display: none; }
+    .export-menu button {
+      display: block;
+      width: 100%;
+      text-align: left;
+      border: 0;
+      border-radius: 0;
+      background: transparent;
+      padding: 7px 12px;
+    }
+    .export-menu button:hover { background: #e8f1fa; }
 
     .checks {
       display: flex;
@@ -375,6 +403,13 @@
     <button id="btnFit" type="button">Fit view</button>
     <button id="btnZoomIn" type="button">+</button>
     <button id="btnZoomOut" type="button">−</button>
+    <div class="export-wrap">
+      <button id="btnExport" type="button" aria-haspopup="true" aria-expanded="false">Export image</button>
+      <div class="export-menu" id="exportMenu" hidden>
+        <button type="button" data-format="png">PNG</button>
+        <button type="button" data-format="jpeg">JPEG</button>
+      </div>
+    </div>
     <div class="checks">
       <label><input type="checkbox" id="chkItemRel" checked /> ProductOrderItem Relationship</label>
       <label><input type="checkbox" id="chkProdRel" /> Product Relationship</label>

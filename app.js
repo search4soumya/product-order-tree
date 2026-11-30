@@ -823,6 +823,117 @@
     applyView();
   }
 
+  function exportFileName(ext) {
+    const id = (state.model && state.model.order && state.model.order.id) || "product-order";
+    const safe = String(id).replace(/[^\w.-]+/g, "_").replace(/^_+|_+$/g, "").slice(0, 80);
+    return (safe || "product-order") + "-tree." + ext;
+  }
+
+  function buildExportSvg() {
+    const clone = svg.cloneNode(true);
+    clone.removeAttribute("class");
+    clone.removeAttribute("style");
+    clone.setAttribute("xmlns", "http://www.w3.org/2000/svg");
+    clone.setAttribute("xmlns:xlink", "http://www.w3.org/1999/xlink");
+    const viewport = clone.querySelector("#viewport");
+    if (viewport) viewport.removeAttribute("transform");
+    const frameW = Math.max(640, state.model.width);
+    const frameH = Math.max(360, state.model.height);
+    const width = Math.ceil(frameW + 16);
+    const height = Math.ceil(frameH + 16);
+    clone.setAttribute("width", String(width));
+    clone.setAttribute("height", String(height));
+    clone.setAttribute("viewBox", "0 0 " + width + " " + height);
+    const bg = document.createElementNS("http://www.w3.org/2000/svg", "rect");
+    bg.setAttribute("width", String(width));
+    bg.setAttribute("height", String(height));
+    bg.setAttribute("fill", "#ffffff");
+    clone.insertBefore(bg, clone.firstChild);
+    return { node: clone, width: width, height: height };
+  }
+
+  function loadSvgImage(svgNode) {
+    const xml = new XMLSerializer().serializeToString(svgNode);
+    const blob = new Blob([xml], { type: "image/svg+xml;charset=utf-8" });
+    const blobUrl = URL.createObjectURL(blob);
+    return new Promise((resolve, reject) => {
+      const img = new Image();
+      const failOver = () => {
+        URL.revokeObjectURL(blobUrl);
+        const dataUrl = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(xml);
+        const fallback = new Image();
+        fallback.onload = () => resolve(fallback);
+        fallback.onerror = () => reject(new Error("Could not rasterize the product order tree."));
+        fallback.src = dataUrl;
+      };
+      img.onload = () => {
+        URL.revokeObjectURL(blobUrl);
+        resolve(img);
+      };
+      img.onerror = failOver;
+      img.src = blobUrl;
+    });
+  }
+
+  function downloadBlob(blob, filename) {
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = filename;
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1500);
+  }
+
+  async function exportTreeImage(format) {
+    if (!state.model) {
+      setError("Load a product order before exporting an image.");
+      return;
+    }
+    setError("");
+    const jpeg = format === "jpeg";
+    const mime = jpeg ? "image/jpeg" : "image/png";
+    const ext = jpeg ? "jpg" : "png";
+    const btn = document.getElementById("btnExport");
+    const previous = btn.textContent;
+    btn.disabled = true;
+    btn.textContent = "Exporting…";
+    try {
+      const prepared = buildExportSvg();
+      const image = await loadSvgImage(prepared.node);
+      const maxSide = 8192;
+      const scale = Math.min(2, maxSide / prepared.width, maxSide / prepared.height);
+      const canvas = document.createElement("canvas");
+      canvas.width = Math.max(1, Math.round(prepared.width * scale));
+      canvas.height = Math.max(1, Math.round(prepared.height * scale));
+      const ctx = canvas.getContext("2d");
+      ctx.fillStyle = "#ffffff";
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+      ctx.drawImage(image, 0, 0, canvas.width, canvas.height);
+      const blob = await new Promise((resolve, reject) => {
+        canvas.toBlob((out) => {
+          if (out) resolve(out);
+          else reject(new Error("Browser could not encode the " + ext.toUpperCase() + " image."));
+        }, mime, jpeg ? 0.92 : undefined);
+      });
+      downloadBlob(blob, exportFileName(ext));
+    } catch (err) {
+      setError(err.message || String(err));
+    } finally {
+      btn.disabled = false;
+      btn.textContent = previous;
+    }
+  }
+
+  function closeExportMenu() {
+    const menu = document.getElementById("exportMenu");
+    const btn = document.getElementById("btnExport");
+    if (!menu || !btn) return;
+    menu.hidden = true;
+    btn.setAttribute("aria-expanded", "false");
+  }
+
   function selectNode(id) {
     state.selectedId = id;
     render();
@@ -1175,6 +1286,24 @@
   document.getElementById("btnZoomOut").addEventListener("click", () => {
     state.view.k = Math.max(0.25, state.view.k / 1.15);
     applyView();
+  });
+  document.getElementById("btnExport").addEventListener("click", (event) => {
+    event.stopPropagation();
+    const menu = document.getElementById("exportMenu");
+    const btn = event.currentTarget;
+    const open = menu.hidden;
+    menu.hidden = !open;
+    btn.setAttribute("aria-expanded", String(open));
+  });
+  document.getElementById("exportMenu").addEventListener("click", (event) => {
+    const format = event.target && event.target.getAttribute("data-format");
+    if (!format) return;
+    closeExportMenu();
+    exportTreeImage(format);
+  });
+  document.addEventListener("click", closeExportMenu);
+  document.addEventListener("keydown", (event) => {
+    if (event.key === "Escape") closeExportMenu();
   });
   document.getElementById("chkItemRel").addEventListener("change", (event) => {
     state.showItemRel = event.target.checked;
